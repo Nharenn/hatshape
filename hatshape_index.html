@@ -556,6 +556,14 @@
                     <span>📷</span> Captura
                 </button>
             </div>
+            <div style="display:flex; align-items:center; gap:10px; padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);">
+                <span style="font-size:11px; color:var(--text2); white-space:nowrap;">Calibrar con tu medida real:</span>
+                <input id="realCircInput" type="number" min="44" max="70" step="0.5" placeholder="ej. 52"
+                    style="flex:1; background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--text); font-family:'Space Mono',monospace; font-size:14px; width:80px;">
+                <span style="font-size:11px; color:var(--text2);">cm</span>
+                <button onclick="aplicarCalibracion()" class="btn btn-secondary" style="flex:none; padding:8px 16px; font-size:12px;">Aplicar</button>
+                <span id="calibLabel" style="font-size:11px; color:var(--green); white-space:nowrap;"></span>
+            </div>
         </section>
 
         <!-- RESULTADOS -->
@@ -609,7 +617,7 @@
                         <span class="measure-value" id="mCirc">--<span class="unit"> cm</span></span>
                         <div class="circ-bar-container">
                             <div class="circ-bar-labels">
-                                <span>XS (51)</span><span>S</span><span>M</span><span>L</span><span>XL</span><span>XXL (64)</span>
+                                <span>XXS (44)</span><span>XS</span><span>S</span><span>M</span><span>L</span><span>XL</span><span>XXL (64)</span>
                             </div>
                             <div class="circ-bar">
                                 <div class="circ-bar-fill" id="circBarFill" style="width:0%"></div>
@@ -644,6 +652,27 @@
 
         const API_URL = window.location.origin;  // mismo servidor
         const MEASURE_INTERVAL = 150;  // ms entre mediciones (~7 FPS de análisis)
+
+        // Factor de calibración (1.0 = sin calibrar)
+        let calibFactor = parseFloat(localStorage.getItem('hatshape_calib') || '1.0');
+        let lastCircRaw = 0;  // última circunferencia sin calibrar
+
+        function aplicarCalibracion() {
+            const real = parseFloat(document.getElementById('realCircInput').value);
+            if (!real || real < 44 || real > 70) return;
+            if (lastCircRaw <= 0) { alert('Inicia la medición primero, luego calibra.'); return; }
+            calibFactor = real / lastCircRaw;
+            localStorage.setItem('hatshape_calib', calibFactor);
+            document.getElementById('calibLabel').textContent = `✓ Factor: ${calibFactor.toFixed(3)}`;
+        }
+
+        // Mostrar calibración guardada al cargar
+        window.addEventListener('load', () => {
+            if (calibFactor !== 1.0) {
+                document.getElementById('calibLabel').textContent = `✓ Factor: ${calibFactor.toFixed(3)}`;
+                document.getElementById('realCircInput').value = '';
+            }
+        });
 
         // -------------------------------------------------------
         // ESTADO
@@ -849,7 +878,7 @@
                 // Puntos
                 [p1, p2].forEach(p => {
                     ctx.beginPath();
-                    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                    ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
                     ctx.fillStyle = line.color;
                     ctx.fill();
                 });
@@ -857,10 +886,10 @@
                 // Label
                 const mx = (p1.x + p2.x) / 2;
                 const my = (p1.y + p2.y) / 2;
-                ctx.font = '600 12px Outfit';
+                ctx.font = '500 9px Outfit';
                 const tw = ctx.measureText(line.label).width;
-                ctx.fillStyle = 'rgba(0,0,0,0.7)';
-                ctx.fillRect(mx - tw/2 - 4, my - 9, tw + 8, 18);
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(mx - tw/2 - 3, my - 7, tw + 6, 14);
                 ctx.fillStyle = line.color;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
@@ -883,25 +912,37 @@
         // ACTUALIZAR UI
         // -------------------------------------------------------
 
+        function cal(v) { return (v * calibFactor).toFixed(1); }
+
         function updateUI(data) {
-            // Mediciones
-            document.getElementById('mAncho').innerHTML = `${data.ancho}<span class="unit"> cm</span>`;
-            document.getElementById('mFrente').innerHTML = `${data.frente}<span class="unit"> cm</span>`;
-            document.getElementById('mPomulos').innerHTML = `${data.pomulos}<span class="unit"> cm</span>`;
-            document.getElementById('mMandibula').innerHTML = `${data.mandibula}<span class="unit"> cm</span>`;
-            document.getElementById('mLargo').innerHTML = `${data.largo}<span class="unit"> cm</span>`;
-            document.getElementById('mProf').innerHTML = `${data.profundidad}<span class="unit"> cm</span>`;
-            document.getElementById('mCirc').innerHTML = `${data.circunferencia}<span class="unit"> cm</span>`;
+            // Guardar circunferencia cruda para calibración
+            lastCircRaw = data.circunferencia;
+
+            // Mediciones (con factor de calibración aplicado)
+            document.getElementById('mAncho').innerHTML = `${cal(data.ancho)}<span class="unit"> cm</span>`;
+            document.getElementById('mFrente').innerHTML = `${cal(data.frente)}<span class="unit"> cm</span>`;
+            document.getElementById('mPomulos').innerHTML = `${cal(data.pomulos)}<span class="unit"> cm</span>`;
+            document.getElementById('mMandibula').innerHTML = `${cal(data.mandibula)}<span class="unit"> cm</span>`;
+            document.getElementById('mLargo').innerHTML = `${cal(data.largo)}<span class="unit"> cm</span>`;
+            document.getElementById('mProf').innerHTML = `${cal(data.profundidad)}<span class="unit"> cm</span>`;
+            const circ = (data.circunferencia * calibFactor).toFixed(1);
+            document.getElementById('mCirc').innerHTML = `${circ}<span class="unit"> cm</span>`;
             document.getElementById('mIC').textContent = data.indice_cefalico;
 
-            // Barra circunferencia (51-64 cm rango)
-            const pct = Math.max(0, Math.min(100, ((data.circunferencia - 51) / (64 - 51)) * 100));
+            // Barra circunferencia (44-64 cm rango)
+            const pct = Math.max(0, Math.min(100, ((parseFloat(circ) - 44) / (64 - 44)) * 100));
             document.getElementById('circBarFill').style.width = pct + '%';
             document.getElementById('circBarMarker').style.left = pct + '%';
 
+            // Talla según circunferencia calibrada
+            const circNum = parseFloat(circ);
+            const tallas = {XXS:[44,51],XS:[51.1,52],S:[52.1,54],M:[54.1,56],L:[56.1,58],XL:[58.1,60],XXL:[60.1,70]};
+            let talla = circNum < 44 ? 'XXS' : 'XXL';
+            for (const [t,[mn,mx]] of Object.entries(tallas)) { if (circNum >= mn && circNum <= mx) { talla = t; break; } }
+
             // Resultado principal
             document.getElementById('shapeName').textContent = data.forma;
-            document.getElementById('sizeBadge').textContent = `Talla ${data.talla}`;
+            document.getElementById('sizeBadge').textContent = `Talla ${talla}`;
 
             // Recomendaciones
             const recList = document.getElementById('recList');

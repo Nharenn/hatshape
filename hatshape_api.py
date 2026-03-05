@@ -26,7 +26,8 @@ import urllib.request
 # DESCARGAR MODELO
 # -------------------------------------------------------
 
-MODEL_PATH = "face_landmarker.task"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "face_landmarker.task")
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task"
 
 def descargar_modelo():
@@ -59,7 +60,7 @@ LM = {
 }
 
 TALLAS = {
-    "XS": (51.0, 52.0), "S": (52.1, 54.0), "M": (54.1, 56.0),
+    "XXS": (44.0, 51.0), "XS": (51.1, 52.0), "S": (52.1, 54.0), "M": (54.1, 56.0),
     "L": (56.1, 58.0), "XL": (58.1, 60.0), "XXL": (60.1, 64.0),
 }
 
@@ -153,13 +154,12 @@ def medir_imagen(image_bgr):
     m_mandibula = di(pt(fl, LM["left_jaw"], w, h), pt(fl, LM["right_jaw"], w, h)) * esc
     m_largo = di(pt(fl, LM["forehead_top"], w, h), pt(fl, LM["chin"], w, h)) * esc
 
-    # Profundidad
-    z_n = fl[LM["nose_bridge"]].z
-    z_el = fl[LM["left_ear"]].z
-    z_er = fl[LM["right_ear"]].z
-    z_d = ((abs(z_n - z_el) + abs(z_n - z_er)) / 2) * w
-    a_px = di(pt(fl, LM["left_temple"], w, h), pt(fl, LM["right_temple"], w, h))
-    m_prof = (z_d * 0.4 + a_px * 0.80 * 0.6) * esc
+    # Ancho corregido: el cráneo es ~10% más ancho que los landmarks visibles de la cara
+    m_ancho = m_ancho * 1.10
+
+    # Profundidad: proporción antropométrica real (cráneo ~130% del ancho temple-to-temple)
+    # Más fiable que coordenadas Z de cámara frontal de un solo plano
+    m_prof = m_ancho * 1.30
 
     # Circunferencia
     a, b = m_ancho / 2, m_prof / 2
@@ -290,9 +290,6 @@ async def get_sizes():
 async def get_shapes():
     """Retorna formas y recomendaciones."""
     return {"shapes": RECOMENDACIONES}
-
-# Directorio base del proyecto
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Servir frontend
 @app.get("/")
