@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HATSHAPE AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0a0f;
+            --surface: #12121a;
+            --surface2: #1a1a28;
+            --border: #2a2a3a;
+            --accent: #00f0ff;
+            --accent2: #7b61ff;
+            --green: #00e87b;
+            --red: #ff4466;
+            --yellow: #ffc844;
+            --text: #e8e8f0;
+            --text2: #8888a0;
+            --radius: 12px;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* FONDO ANIMADO */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: 
+                radial-gradient(ellipse at 20% 50%, rgba(0, 240, 255, 0.03) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(123, 97, 255, 0.03) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(0, 232, 123, 0.02) 0%, transparent 50%);
+            animation: bgShift 20s ease-in-out infinite;
+            z-index: -1;
+        }
+
+        @keyframes bgShift {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(-2%, 1%) rotate(1deg); }
+            66% { transform: translate(1%, -1%) rotate(-1deg); }
+        }
+
+        /* HEADER */
+        .header {
+            padding: 20px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            background: rgba(10, 10, 15, 0.8);
+            backdrop-filter: blur(20px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .logo h1 {
+            font-family: 'Space Mono', monospace;
+            font-size: 20px;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo span {
+            font-size: 11px;
+            color: var(--text2);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .status-badge {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-badge.offline { background: rgba(255,68,102,0.15); color: var(--red); border: 1px solid rgba(255,68,102,0.3); }
+        .status-badge.online { background: rgba(0,232,123,0.15); color: var(--green); border: 1px solid rgba(0,232,123,0.3); }
+        .status-badge.measuring { background: rgba(0,240,255,0.15); color: var(--accent); border: 1px solid rgba(0,240,255,0.3); }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .status-badge.measuring .status-dot {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.8); }
+        }
+
+        /* LAYOUT PRINCIPAL */
+        .main {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 24px;
+            padding: 24px 32px;
+            max-width: 1400px;
+            margin: 0 auto;
+            min-height: calc(100vh - 80px);
+        }
+
+        @media (max-width: 900px) {
+            .main {
+                grid-template-columns: 1fr;
+                padding: 16px;
+            }
+        }
+
+        /* SECCIÓN CÁMARA */
+        .camera-section {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .camera-container {
+            position: relative;
+            background: var(--surface);
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            aspect-ratio: 4/3;
+        }
+
+        .camera-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+
+        .camera-container canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .camera-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .camera-guide {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 220px;
+            height: 300px;
+            border: 2px dashed rgba(0, 240, 255, 0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.3s;
+        }
+
+        .camera-guide span {
+            color: var(--accent);
+            font-size: 13px;
+            opacity: 0.6;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        .camera-guide.hidden { opacity: 0; }
+
+        /* Esquinas decorativas */
+        .corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: var(--accent);
+            border-style: solid;
+            border-width: 0;
+            opacity: 0.4;
+        }
+        .corner.tl { top: 12px; left: 12px; border-top-width: 2px; border-left-width: 2px; }
+        .corner.tr { top: 12px; right: 12px; border-top-width: 2px; border-right-width: 2px; }
+        .corner.bl { bottom: 12px; left: 12px; border-bottom-width: 2px; border-left-width: 2px; }
+        .corner.br { bottom: 12px; right: 12px; border-bottom-width: 2px; border-right-width: 2px; }
+
+        /* CONTROLES */
+        .controls {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 14px 24px;
+            border: none;
+            border-radius: var(--radius);
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            letter-spacing: 0.3px;
+        }
+
+        .btn:active { transform: scale(0.97); }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #000;
+        }
+        .btn-primary:hover { box-shadow: 0 0 30px rgba(0, 240, 255, 0.3); }
+
+        .btn-danger {
+            background: rgba(255, 68, 102, 0.15);
+            color: var(--red);
+            border: 1px solid rgba(255, 68, 102, 0.3);
+        }
+        .btn-danger:hover { background: rgba(255, 68, 102, 0.25); }
+
+        .btn-secondary {
+            background: var(--surface2);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover { background: var(--border); }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* PANEL DERECHO */
+        .results-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+        }
+
+        .card-title {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text2);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        /* MEDICIONES */
+        .measurements-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .measure-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 10px 12px;
+            background: var(--surface2);
+            border-radius: 8px;
+            border: 1px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .measure-item.active {
+            border-color: var(--accent);
+            background: rgba(0, 240, 255, 0.05);
+        }
+
+        .measure-label {
+            font-size: 10px;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        .measure-value {
+            font-family: 'Space Mono', monospace;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .measure-value .unit {
+            font-size: 11px;
+            color: var(--text2);
+            font-weight: 400;
+        }
+
+        /* RESULTADO PRINCIPAL */
+        .result-hero {
+            text-align: center;
+            padding: 24px 20px;
+        }
+
+        .shape-name {
+            font-size: 28px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent), var(--green));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+        }
+
+        .size-badge {
+            display: inline-block;
+            padding: 6px 20px;
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            border-radius: 20px;
+            font-family: 'Space Mono', monospace;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-top: 8px;
+        }
+
+        /* RECOMENDACIONES */
+        .rec-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .rec-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: var(--surface2);
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .rec-item.good { border-left: 3px solid var(--green); }
+        .rec-item.bad { border-left: 3px solid var(--red); }
+        .rec-item.tip { border-left: 3px solid var(--yellow); }
+
+        .rec-icon { font-size: 16px; flex-shrink: 0; }
+
+        /* PLACEHOLDER */
+        .placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+            text-align: center;
+            color: var(--text2);
+        }
+
+        .placeholder-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.3;
+        }
+
+        .placeholder p {
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* ANIMACIONES */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-in {
+            animation: slideIn 0.3s ease-out;
+        }
+
+        /* BARRA CIRCUNFERENCIA */
+        .circ-bar-container {
+            margin-top: 12px;
+        }
+
+        .circ-bar-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9px;
+            color: var(--text2);
+            margin-bottom: 4px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .circ-bar {
+            height: 8px;
+            background: var(--surface2);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .circ-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            transition: width 0.5s ease;
+        }
+
+        .circ-bar-marker {
+            position: absolute;
+            top: -4px;
+            width: 2px;
+            height: 16px;
+            background: var(--yellow);
+            transform: translateX(-50%);
+            transition: left 0.5s ease;
+        }
+
+        /* LOADING */
+        .loading-spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* FPS COUNTER */
+        .fps-counter {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(0,0,0,0.6);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-family: 'Space Mono', monospace;
+            font-size: 11px;
+            color: var(--green);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">🎩</div>
+            <div>
+                <h1>HATSHAPE</h1>
+                <span>Medición inteligente de cabeza</span>
+            </div>
+        </div>
+        <div class="status-badge offline" id="statusBadge">
+            <div class="status-dot"></div>
+            <span id="statusText">Sin cámara</span>
+        </div>
+    </header>
+
+    <!-- MAIN -->
+    <main class="main">
+
+        <!-- CÁMARA -->
+        <section class="camera-section">
+            <div class="camera-container" id="cameraContainer">
+                <video id="video" autoplay playsinline></video>
+                <canvas id="overlay"></canvas>
+                <div class="camera-overlay">
+                    <div class="corner tl"></div>
+                    <div class="corner tr"></div>
+                    <div class="corner bl"></div>
+                    <div class="corner br"></div>
+                    <div class="camera-guide" id="cameraGuide">
+                        <span>Coloca tu rostro aquí</span>
+                    </div>
+                    <div class="fps-counter" id="fpsCounter" style="display:none;">-- FPS</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-primary" id="btnStart" onclick="startMeasuring()">
+                    <span>▶</span> Iniciar medición
+                </button>
+                <button class="btn btn-danger" id="btnStop" onclick="stopMeasuring()" disabled>
+                    <span>■</span> Detener
+                </button>
+                <button class="btn btn-secondary" id="btnCapture" onclick="captureScreenshot()" disabled>
+                    <span>📷</span> Captura
+                </button>
+            </div>
+        </section>
+
+        <!-- RESULTADOS -->
+        <aside class="results-panel">
+
+            <!-- Resultado principal -->
+            <div class="card" id="resultCard">
+                <div class="placeholder" id="resultPlaceholder">
+                    <div class="placeholder-icon">📐</div>
+                    <p>Inicia la medición para<br>ver los resultados aquí</p>
+                </div>
+                <div id="resultContent" style="display:none;">
+                    <div class="result-hero">
+                        <div class="shape-name" id="shapeName">--</div>
+                        <div>Forma de cabeza</div>
+                        <div class="size-badge" id="sizeBadge">Talla --</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mediciones -->
+            <div class="card">
+                <div class="card-title">Mediciones</div>
+                <div class="measurements-grid" id="measurementsGrid">
+                    <div class="measure-item" data-key="ancho">
+                        <span class="measure-label">Ancho</span>
+                        <span class="measure-value" id="mAncho">--<span class="unit"> cm</span></span>
+                    </div>
+                    <div class="measure-item" data-key="frente">
+                        <span class="measure-label">Frente</span>
+                        <span class="measure-value" id="mFrente">--<span class="unit"> cm</span></span>
+                    </div>
+                    <div class="measure-item" data-key="pomulos">
+                        <span class="measure-label">Pómulos</span>
+                        <span class="measure-value" id="mPomulos">--<span class="unit"> cm</span></span>
+                    </div>
+                    <div class="measure-item" data-key="mandibula">
+                        <span class="measure-label">Mandíbula</span>
+                        <span class="measure-value" id="mMandibula">--<span class="unit"> cm</span></span>
+                    </div>
+                    <div class="measure-item" data-key="largo">
+                        <span class="measure-label">Largo</span>
+                        <span class="measure-value" id="mLargo">--<span class="unit"> cm</span></span>
+                    </div>
+                    <div class="measure-item" data-key="profundidad">
+                        <span class="measure-label">Profundidad</span>
+                        <span class="measure-value" id="mProf">--<span class="unit"> cm</span></span>
+                    </div>
+                    <div class="measure-item" data-key="circunferencia" style="grid-column: 1 / -1;">
+                        <span class="measure-label">Circunferencia</span>
+                        <span class="measure-value" id="mCirc">--<span class="unit"> cm</span></span>
+                        <div class="circ-bar-container">
+                            <div class="circ-bar-labels">
+                                <span>XS (51)</span><span>S</span><span>M</span><span>L</span><span>XL</span><span>XXL (64)</span>
+                            </div>
+                            <div class="circ-bar">
+                                <div class="circ-bar-fill" id="circBarFill" style="width:0%"></div>
+                                <div class="circ-bar-marker" id="circBarMarker" style="left:0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="measure-item" data-key="ic">
+                        <span class="measure-label">Índ. Cefálico</span>
+                        <span class="measure-value" id="mIC">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recomendaciones -->
+            <div class="card">
+                <div class="card-title">Recomendaciones</div>
+                <div class="rec-list" id="recList">
+                    <div class="placeholder" style="padding: 20px;">
+                        <p style="font-size: 12px;">Las recomendaciones aparecerán<br>cuando se detecte tu rostro</p>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+    </main>
+
+    <script>
+        // -------------------------------------------------------
+        // CONFIGURACIÓN
+        // -------------------------------------------------------
+
+        const API_URL = window.location.origin;  // mismo servidor
+        const MEASURE_INTERVAL = 150;  // ms entre mediciones (~7 FPS de análisis)
+
+        // -------------------------------------------------------
+        // ESTADO
+        // -------------------------------------------------------
+
+        let video = null;
+        let canvas = null;
+        let ctx = null;
+        let stream = null;
+        let measuring = false;
+        let measureTimer = null;
+        let frameCount = 0;
+        let lastFPSTime = Date.now();
+        let captureCanvas = null;
+
+        // -------------------------------------------------------
+        // INICIALIZACIÓN
+        // -------------------------------------------------------
+
+        window.addEventListener('load', () => {
+            video = document.getElementById('video');
+            canvas = document.getElementById('overlay');
+            ctx = canvas.getContext('2d');
+            captureCanvas = document.createElement('canvas');
+            initCamera();
+        });
+
+        async function initCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: 'user'
+                    }
+                });
+                video.srcObject = stream;
+                await video.play();
+
+                // Ajustar canvas al tamaño real del video
+                video.addEventListener('loadedmetadata', () => {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    captureCanvas.width = video.videoWidth;
+                    captureCanvas.height = video.videoHeight;
+                });
+
+                setStatus('online', 'Cámara lista');
+                document.getElementById('btnStart').disabled = false;
+            } catch (err) {
+                console.error('Error cámara:', err);
+                setStatus('offline', 'Error: ' + err.message);
+            }
+        }
+
+        // -------------------------------------------------------
+        // CONTROLES
+        // -------------------------------------------------------
+
+        function startMeasuring() {
+            if (measuring) return;
+            measuring = true;
+            setStatus('measuring', 'Midiendo...');
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('btnStop').disabled = false;
+            document.getElementById('btnCapture').disabled = false;
+            document.getElementById('cameraGuide').classList.add('hidden');
+            document.getElementById('fpsCounter').style.display = 'block';
+            document.getElementById('resultPlaceholder').style.display = 'none';
+            document.getElementById('resultContent').style.display = 'block';
+
+            // Loop de medición
+            measureLoop();
+        }
+
+        function stopMeasuring() {
+            measuring = false;
+            if (measureTimer) {
+                clearTimeout(measureTimer);
+                measureTimer = null;
+            }
+            setStatus('online', 'Cámara lista');
+            document.getElementById('btnStart').disabled = false;
+            document.getElementById('btnStop').disabled = true;
+            document.getElementById('fpsCounter').style.display = 'none';
+
+            // Limpiar canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function captureScreenshot() {
+            const capCtx = captureCanvas.getContext('2d');
+            // Dibujar video (espejado)
+            capCtx.save();
+            capCtx.translate(captureCanvas.width, 0);
+            capCtx.scale(-1, 1);
+            capCtx.drawImage(video, 0, 0);
+            capCtx.restore();
+            // Dibujar overlay
+            capCtx.drawImage(canvas, 0, 0);
+
+            const link = document.createElement('a');
+            link.download = `hatshape_${Date.now()}.png`;
+            link.href = captureCanvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // -------------------------------------------------------
+        // LOOP DE MEDICIÓN
+        // -------------------------------------------------------
+
+        async function measureLoop() {
+            if (!measuring) return;
+
+            try {
+                // Capturar frame del video
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = video.videoWidth;
+                tempCanvas.height = video.videoHeight;
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCtx.drawImage(video, 0, 0);
+                const dataUrl = tempCanvas.toDataURL('image/jpeg', 0.8);
+
+                // Enviar a la API
+                const response = await fetch(`${API_URL}/api/measure`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: dataUrl })
+                });
+
+                const result = await response.json();
+
+                if (result.success && result.data) {
+                    updateUI(result.data);
+                    drawLandmarks(result.data);
+                } else {
+                    // No se detectó rostro
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    drawNoFace();
+                }
+
+                // FPS
+                frameCount++;
+                const now = Date.now();
+                if (now - lastFPSTime >= 1000) {
+                    document.getElementById('fpsCounter').textContent = `${frameCount} FPS`;
+                    frameCount = 0;
+                    lastFPSTime = now;
+                }
+
+            } catch (err) {
+                console.error('Error midiendo:', err);
+            }
+
+            // Siguiente frame
+            if (measuring) {
+                measureTimer = setTimeout(measureLoop, MEASURE_INTERVAL);
+            }
+        }
+
+        // -------------------------------------------------------
+        // DIBUJAR EN CANVAS
+        // -------------------------------------------------------
+
+        function drawLandmarks(data) {
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            if (!data.landmarks || data.landmarks.length < 12) return;
+
+            // Los landmarks vienen en orden:
+            // 0=forehead_top, 1=chin, 2=left_temple, 3=right_temple,
+            // 4=left_forehead, 5=right_forehead, 6=left_cheekbone, 7=right_cheekbone,
+            // 8=left_jaw, 9=right_jaw, 10=left_eye_inner, 11=right_eye_inner
+
+            // Convertir a px (ya espejado porque el video está con scaleX(-1))
+            const lm = data.landmarks.map(p => ({
+                x: (1 - p.x) * w,  // Espejar
+                y: p.y * h
+            }));
+
+            const lines = [
+                { from: 2, to: 3, color: '#00ff88', label: `Ancho: ${data.ancho}cm` },
+                { from: 4, to: 5, color: '#ffff00', label: `Frente: ${data.frente}cm` },
+                { from: 6, to: 7, color: '#00ffff', label: `Pómulos: ${data.pomulos}cm` },
+                { from: 8, to: 9, color: '#ff6644', label: `Mandíbula: ${data.mandibula}cm` },
+                { from: 0, to: 1, color: '#ffffff', label: `Largo: ${data.largo}cm` },
+            ];
+
+            lines.forEach(line => {
+                const p1 = lm[line.from];
+                const p2 = lm[line.to];
+
+                // Línea
+                ctx.beginPath();
+                ctx.strokeStyle = line.color;
+                ctx.lineWidth = 2;
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.stroke();
+
+                // Puntos
+                [p1, p2].forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = line.color;
+                    ctx.fill();
+                });
+
+                // Label
+                const mx = (p1.x + p2.x) / 2;
+                const my = (p1.y + p2.y) / 2;
+                ctx.font = '600 12px Outfit';
+                const tw = ctx.measureText(line.label).width;
+                ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                ctx.fillRect(mx - tw/2 - 4, my - 9, tw + 8, 18);
+                ctx.fillStyle = line.color;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(line.label, mx, my);
+            });
+        }
+
+        function drawNoFace() {
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+            ctx.font = '500 16px Outfit';
+            ctx.fillStyle = 'rgba(255, 68, 102, 0.8)';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('No se detecta rostro — acércate a la cámara', w/2, h/2);
+        }
+
+        // -------------------------------------------------------
+        // ACTUALIZAR UI
+        // -------------------------------------------------------
+
+        function updateUI(data) {
+            // Mediciones
+            document.getElementById('mAncho').innerHTML = `${data.ancho}<span class="unit"> cm</span>`;
+            document.getElementById('mFrente').innerHTML = `${data.frente}<span class="unit"> cm</span>`;
+            document.getElementById('mPomulos').innerHTML = `${data.pomulos}<span class="unit"> cm</span>`;
+            document.getElementById('mMandibula').innerHTML = `${data.mandibula}<span class="unit"> cm</span>`;
+            document.getElementById('mLargo').innerHTML = `${data.largo}<span class="unit"> cm</span>`;
+            document.getElementById('mProf').innerHTML = `${data.profundidad}<span class="unit"> cm</span>`;
+            document.getElementById('mCirc').innerHTML = `${data.circunferencia}<span class="unit"> cm</span>`;
+            document.getElementById('mIC').textContent = data.indice_cefalico;
+
+            // Barra circunferencia (51-64 cm rango)
+            const pct = Math.max(0, Math.min(100, ((data.circunferencia - 51) / (64 - 51)) * 100));
+            document.getElementById('circBarFill').style.width = pct + '%';
+            document.getElementById('circBarMarker').style.left = pct + '%';
+
+            // Resultado principal
+            document.getElementById('shapeName').textContent = data.forma;
+            document.getElementById('sizeBadge').textContent = `Talla ${data.talla}`;
+
+            // Recomendaciones
+            const recList = document.getElementById('recList');
+            let recHTML = '';
+            if (data.recomendados) {
+                data.recomendados.forEach(s => {
+                    recHTML += `<div class="rec-item good animate-in"><span class="rec-icon">✅</span>${s}</div>`;
+                });
+            }
+            if (data.evitar) {
+                data.evitar.forEach(s => {
+                    recHTML += `<div class="rec-item bad animate-in"><span class="rec-icon">❌</span>${s}</div>`;
+                });
+            }
+            if (data.tip) {
+                recHTML += `<div class="rec-item tip animate-in"><span class="rec-icon">💡</span>${data.tip}</div>`;
+            }
+            recList.innerHTML = recHTML;
+
+            // Activar items de medición
+            document.querySelectorAll('.measure-item').forEach(el => {
+                el.classList.add('active');
+            });
+        }
+
+        // -------------------------------------------------------
+        // UTILIDADES
+        // -------------------------------------------------------
+
+        function setStatus(type, text) {
+            const badge = document.getElementById('statusBadge');
+            const textEl = document.getElementById('statusText');
+            badge.className = `status-badge ${type}`;
+            textEl.textContent = text;
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'q' || e.key === 'Escape') stopMeasuring();
+            if (e.key === 's') captureScreenshot();
+            if (e.key === 'Enter' && !measuring) startMeasuring();
+        });
+    </script>
+</body>
+</html>
